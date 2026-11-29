@@ -53,6 +53,24 @@ export const resetDynamicRanges = () => {
 };
 
 /**
+ * Ring -> Little delayed coupling state (2.5s delay, parallel with D19 switch).
+ */
+const RING_TO_LITTLE_DELAY_MS = 2500;
+let ringHistory = [];
+let lastRingNorm = null;
+let lastRingChangeTs = 0;
+let lastLittleSw = null;
+let lastLittleSwChangeTs = 0;
+
+export const resetRingDelayHistory = () => {
+  ringHistory = [];
+  lastRingNorm = null;
+  lastRingChangeTs = 0;
+  lastLittleSw = null;
+  lastLittleSwChangeTs = 0;
+};
+
+/**
  * Default hardware ADC sensor bounds for each finger.
  * (Typical flex sensor on ESP32 voltage divider has ~600-900 ADC active range from rest to bend)
  */
@@ -399,6 +417,62 @@ export const processFingerTelemetry = (telemetry = {}, glbConfig = null, customB
     results.lerpFactors.thumb = 0.14; // Same smooth opening speed
     results.switchStates.thumb = 'OPEN';
     results.switchConnected.thumb = true;
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // PARALLEL COUPLING: Little finger follows Ring finger after a 2.5s delay,
+  // while Little's own switch (D19) still works in parallel whenever toggled.
+  // ─────────────────────────────────────────────────────────────────────────
+  const nowMs = typeof telemetry?._nowMs === 'number' ? telemetry._nowMs : Date.now();
+  const ringNorm = results.normalized.ring;
+  const littleSwNow = results.switchConnected.little;
+
+  if (lastRingNorm !== null && Math.abs(ringNorm - lastRingNorm) > 0.05) {
+    lastRingChangeTs = nowMs;
+  }
+  lastRingNorm = ringNorm;
+
+  if (littleSwNow !== null && littleSwNow !== undefined) {
+    if (lastLittleSw !== null && littleSwNow !== lastLittleSw) {
+      lastLittleSwChangeTs = nowMs;
+    }
+    lastLittleSw = littleSwNow;
+  }
+
+  ringHistory.push({
+    ts: nowMs,
+    norm: ringNorm,
+    lerp: results.lerpFactors.ring,
+    switchConnected: results.switchConnected.ring,
+    switchState: results.switchStates.ring,
+    changeTs: lastRingChangeTs
+  });
+
+  // Prune old samples beyond 6 seconds
+  const cutoffTs = nowMs - 6000;
+  while (ringHistory.length > 0 && ringHistory[0].ts < cutoffTs) {
+    ringHistory.shift();
+  }
+
+  // Find the most recent ring sample from at least 2.5 seconds ago
+  let delayedRing = null;
+  const targetTs = nowMs - RING_TO_LITTLE_DELAY_MS;
+  for (let i = ringHistory.length - 1; i >= 0; i--) {
+    if (ringHistory[i].ts <= targetTs) {
+      delayedRing = ringHistory[i];
+      break;
+    }
+  }
+
+  // Apply delayed Ring movement to Little unless Little's own D19 switch moved more recently
+  if (delayedRing && delayedRing.changeTs > 0 && delayedRing.changeTs >= lastLittleSwChangeTs) {
+    const littleGlb = mapNormalizedToGlb(delayedRing.norm, 'little', activeGlbConfig);
+    results.angles.little = littleGlb.angle;
+    results.normalized.little = delayedRing.norm;
+    results.percentages.little = Math.round(delayedRing.norm * 100);
+    results.lerpFactors.little = delayedRing.lerp;
+    results.switchConnected.little = delayedRing.switchConnected;
+    results.switchStates.little = delayedRing.switchState;
   }
 
   return results;

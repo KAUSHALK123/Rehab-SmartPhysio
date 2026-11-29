@@ -6,6 +6,7 @@ import {
   applyCalibratedFingerRotation,
   degToRad,
   resetDynamicRanges,
+  resetRingDelayHistory,
   FINGER_KEYS,
   FINGER_RIG_MAP
 } from '../services/fingerSensorMapper';
@@ -253,6 +254,7 @@ describe('fingerSensorMapper Service (Fix 2)', () => {
 
   beforeEach(() => {
     resetDynamicRanges();
+    resetRingDelayHistory();
   });
 
   describe('Digital Switch Technique & Dynamic Lerp', () => {
@@ -354,6 +356,33 @@ describe('fingerSensorMapper Service (Fix 2)', () => {
       expect(result.switchConnected.index).toBeNull();
       expect(result.switchStates.index).toBe('N/A');
       expect(result.lerpFactors.index).toBe(0.25);
+    });
+
+    it('moves Little finger 2.5s after Ring finger moves while keeping D19 switch working in parallel', () => {
+      // t = 0: Both Ring and Little are open (connected to GND)
+      const r0 = processFingerTelemetry({ sw: [0, 0, 0, 0, 0], _nowMs: 1000 }, mockApprovedGlbConfig);
+      expect(r0.normalized.ring).toBe(0);
+      expect(r0.normalized.little).toBe(0);
+
+      // t = 2000ms: Ring bends (sw[3] = 1), Little D19 stays open (sw[4] = 0)
+      const r1 = processFingerTelemetry({ sw: [0, 0, 0, 1, 0], _nowMs: 2000 }, mockApprovedGlbConfig);
+      expect(r1.normalized.ring).toBe(0.75);
+      expect(r1.normalized.little).toBe(0); // Delay not elapsed yet
+
+      // t = 3500ms (1.5s after Ring bent): Little still stays open
+      const r2 = processFingerTelemetry({ sw: [0, 0, 0, 1, 0], _nowMs: 3500 }, mockApprovedGlbConfig);
+      expect(r2.normalized.little).toBe(0);
+
+      // t = 4600ms (2.6s after Ring bent): Little now follows Ring and bends!
+      const r3 = processFingerTelemetry({ sw: [0, 0, 0, 1, 0], _nowMs: 4600 }, mockApprovedGlbConfig);
+      expect(r3.normalized.little).toBe(0.75);
+      expect(r3.switchStates.little).toBe('BENDING');
+
+      // t = 5000ms: User toggles Little's own D19 switch (sw[4] goes 0 -> 1 -> 0) in parallel -> responds immediately!
+      processFingerTelemetry({ sw: [0, 0, 0, 1, 1], _nowMs: 4900 }, mockApprovedGlbConfig);
+      const r4 = processFingerTelemetry({ sw: [0, 0, 0, 1, 0], _nowMs: 5000 }, mockApprovedGlbConfig);
+      expect(r4.normalized.little).toBe(0);
+      expect(r4.switchStates.little).toBe('OPEN');
     });
   });
 });
