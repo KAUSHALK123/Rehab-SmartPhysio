@@ -311,7 +311,8 @@ function FullBodyRig({
           // Normal exercise flexion behavior (demo or trial without calibration)
           const flexRad = degToRad(Math.max(0, Math.min(90, val)));
           if (isThumb) {
-            const targetX = base.x + flexRad;
+            // Reverse direction so thumb closes inward toward palm
+            const targetX = base.x - flexRad;
             fingerNode.rotation.x = THREE.MathUtils.lerp(fingerNode.rotation.x, targetX, 0.15);
             fingerNode.rotation.y = THREE.MathUtils.lerp(fingerNode.rotation.y, base.y, 0.15);
             fingerNode.rotation.z = THREE.MathUtils.lerp(fingerNode.rotation.z, base.z, 0.15);

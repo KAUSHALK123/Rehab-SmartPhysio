@@ -45,7 +45,7 @@ export const FINGER_MOVEMENTS = [
     label: 'Thumb', 
     bone: 'right_thumb',
     defaultRanges: {
-      x: { min: -60, max: 10 },
+      x: { min: 0, max: 60 },
       y: { min: -20, max: 20 },
       z: { min: -15, max: 15 }
     }
@@ -57,7 +57,7 @@ export const FINGER_MOVEMENTS = [
     defaultRanges: {
       x: { min: -15, max: 15 },
       y: { min: -15, max: 15 },
-      z: { min: -15, max: 65 }
+      z: { min: 0, max: 75 }
     }
   },
   { 
@@ -67,7 +67,7 @@ export const FINGER_MOVEMENTS = [
     defaultRanges: {
       x: { min: -15, max: 15 },
       y: { min: -15, max: 15 },
-      z: { min: -15, max: 65 }
+      z: { min: 0, max: 75 }
     }
   },
   { 
@@ -77,7 +77,7 @@ export const FINGER_MOVEMENTS = [
     defaultRanges: {
       x: { min: -15, max: 15 },
       y: { min: -15, max: 15 },
-      z: { min: -15, max: 65 }
+      z: { min: 0, max: 70 }
     }
   },
   { 
@@ -87,7 +87,7 @@ export const FINGER_MOVEMENTS = [
     defaultRanges: {
       x: { min: -15, max: 15 },
       y: { min: -15, max: 15 },
-      z: { min: -15, max: 55 }
+      z: { min: 0, max: 65 }
     }
   }
 ];
@@ -186,7 +186,7 @@ export const loadCalibrationConfig = () => {
 
     if (parsed.fingers) {
       FINGER_MOVEMENTS.forEach(f => {
-        if (parsed.fingers[f.id]) {
+        if (parsed.fingers[f.id] && parsed.fingers[f.id].approved) {
           merged.fingers[f.id] = {
             ...defaults.fingers[f.id],
             ...parsed.fingers[f.id],

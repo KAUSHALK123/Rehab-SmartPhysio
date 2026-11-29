@@ -130,13 +130,17 @@ export const mapNormalizedToGlb = (normalized, fingerKey, glbConfig) => {
   const axis = rigInfo.axis;
 
   const fingerData = glbConfig?.fingers?.[fingerKey];
-  let axisLimits = fingerData?.[axis] || { min: -15, max: 65 };
+  let axisLimits = fingerData?.[axis] || (
+    fingerKey === 'thumb'
+      ? { min: 0, max: 60 }
+      : (fingerKey === 'little' ? { min: 0, max: 65 } : { min: 0, max: 75 })
+  );
 
   // Safeguard against uncalibrated or stale narrow ranges (< 35° span)
   if (Math.abs(axisLimits.max - axisLimits.min) < 35) {
     axisLimits = fingerKey === 'thumb' 
-      ? { min: -60, max: 10 } 
-      : (fingerKey === 'little' ? { min: -15, max: 55 } : { min: -15, max: 65 });
+      ? { min: 0, max: 60 } 
+      : (fingerKey === 'little' ? { min: 0, max: 65 } : { min: 0, max: 75 });
   }
 
   const glbMin = axisLimits.min;
