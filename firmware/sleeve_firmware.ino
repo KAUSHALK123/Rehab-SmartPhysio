@@ -710,7 +710,7 @@ void loop() {
     }
 
     if (wsConnected) {
-      StaticJsonDocument<768> doc;
+      StaticJsonDocument<1536> doc;
       doc["type"] = "sensor_data";
       doc["src"] = "esp32";
       doc["seq"] = ++seq;
